@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Workshop: Building Good Fedora Packages</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/reset.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/reveal.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/theme/black.min.css" id="theme">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/plugin/highlight/monokai.min.css">
+    <style>
+        .reveal .slides section img {
+            border: none;
+            box-shadow: none;
+            max-height: 500px;
+        }
+        .reveal h1, .reveal h2, .reveal h3 {
+            text-transform: none;
+        }
+        .reveal pre code {
+            max-height: 500px;
+        }
+        .reveal .slides section ul, .reveal .slides section ol {
+          display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="reveal">
+        <div class="slides">
+            <section>
+                <h2>Workshop:</h2>
+                <h1>Building Good Fedora Packages</h1>
+                <p>Pavel Raiskup &lt;praiskup@redhat.com&gt;</p>
+                <p>Jiří Kyjovský &lt;jkyjovsk@redhat.com&gt;</p>
+                <p>Miroslav Suchý &lt;msuchy@redhat.com&gt;</p>
+                <p><small>Slides originally created by Tom 'spot' Callaway</small></p>
+            </section>
+
+            <section>
+                <ul>
+                    <li>Things to do to prepare your environment</li>
+                    <li>Packages that you will need installed
+                        <br><code>fedora-packager, rpm-build, dnf, rpmdevtools, rpmlint, patch</code>
+                    </li>
+                    <li>Get a copy of the files we will be working with:
+                        <br><a href="https://praiskup.fedorapeople.org/courses/packaging/">https://praiskup.fedorapeople.org/courses/packaging/</a>
+                    </li>
+                    <li>Use the "rpmdev-setuptree" command from the "rpmdevtools" package to create ~/rpmbuild directory tree</li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>Workshop Overview</h2>
+                <ul>
+                    <li>Topic: intro to RPM, create a simple RPM package from scratch</li>
+                    <li>Assumptions
+                        <ul>
+                            <li>You know how to use a text editor (no matter which one)</li>
+                            <li>You know how to manually build "normal" software for Linux</li>
+                            <li>You know what is a patch and how to apply it</li>
+                        </ul>
+                    </li>
+                    <li>Limitations
+                        <ul>
+                            <li>This workshop covers a simple piece of software</li>
+                            <li>Most packages will be a bit more complicated</li>
+                            <li>Some will be a LOT more complicated</li>
+                        </ul>
+                    </li>
+                    <li>Information
+                        <ul>
+                            <li>Feel free to ask questions! Break?</li>
+                        </ul>
+                    </li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>Objectives - RPM Package Management</h2>
+                <ul>
+                    <li>Why to use RPM packages?</li>
+                    <li>Can package be problematic?</li>
+                    <li>What is source and binary package?</li>
+                    <li>Package file name vs. package name</li>
+                    <li>Basic commands</li>
+                </ul>
+            </section>
+
+            <section>
+                <div style="float: right; width: 45%;">
+                    <img src="https://via.placeholder.com/400x400.png?text=Fruit+Sculpture+Image" alt="Fruit Sculpture">
+                </div>
+                <div style="float: left; width: 50%;">
+                    <h3>Packaging as a standard (aka, why package at all?)</h3>
+                    <ul>
+                        <li>Auditing software usage
+                            <ul><li>What, where?</li></ul>
+                        </li>
+                        <li>Version control</li>
+                        <li>Reproducible installations (Kickstart integration via anaconda, Ansible)</li>
+                        <li>Minimizes risk</li>
+                        <li>Security
+                            <ul><li>Rogue Applications</li><li>Licensing</li><li>Trusted provider</li></ul>
+                        </li>
+                    </ul>
+                    <p>So you see why `sudo make install` is just not enough...</p>
+                </div>
+            </section>
+
+            <section>
+                <div style="float: right; width: 45%;">
+                    <img src="https://via.placeholder.com/350x400.png?text=Knight+Image" alt="Knight in Armor">
+                </div>
+                <div style="float: left; width: 50%;">
+                    <h3>Problems with RPMs? No.</h3>
+                    <ul>
+                        <li>RPM is misunderstood</li>
+                        <li>Works extremely well</li>
+                        <li>Package creation is easier than you think</li>
+                        <li>Easy to install...</li>
+                        <li>Easy to remove...</li>
+                        <li>... with good packages!</li>
+                    </ul>
+                    <p>You can write good software and bad software</p>
+                    <p>And you can write good packages and bad packages</p>
+                </div>
+            </section>
+
+            <section>
+                <h3>Crash course in RPM Usage</h3>
+                 <div style="float: right; width: 45%;">
+                    <img src="https://via.placeholder.com/450x300.png?text=Car+Crash+Image" alt="Car Crash">
+                </div>
+                <div style="float: left; width: 50%; font-size: 0.8em;">
+                    <ul>
+                        <li>RPM is archive (actually CPIO, try /bin/mc to step inside)</li>
+                        <li>Binary (built) Package <code>pkg-workshop-1-0.x86_64.rpm</code></li>
+                        <li>File name is different from package name</li>
+                        <li>Install packages with file name
+                            <ul><li><code>rpm -ivh pkg-workshop-1-0.x86_64.rpm</code></li><li>i for install, v for verbose, h for process hash</li></ul>
+                        </li>
+                        <li>Query installed package with package name
+                            <ul><li><code>rpm -ql pkg-workshop</code></li><li>q for query, l for list files</li></ul>
+                        </li>
+                        <li>Remove package with package name
+                            <ul><li><code>rpm -e pkg-workshop</code></li><li>e for erase</li></ul>
+                        </li>
+                        <li>List all installed packages in RPM database
+                            <ul><li><code>rpm -qa</code></li><li><code>rpm -qi &lt;pkgname&gt;</code> (info about package)</li></ul>
+                        </li>
+                        <li>There's DNF5/DNF/YUM on top of RPM databse, but that's not the topic for today</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section>
+                <h3>Source RPM Overview</h3>
+                <div style="float: right; width: 45%;">
+                    <img src="https://via.placeholder.com/350x400.png?text=Puzzle+Image" alt="Puzzle">
+                </div>
+                <div style="float: left; width: 50%; font-size: 0.8em;">
+                    <ul>
+                        <li>Source Package (<code>pkg-workshop-1-0.src.rpm</code>)</li>
+                        <li>SRPMs contain sources/patches/spec file used to generate binary RPM packages</li>
+                        <li>Install SRPM package with SRPM file name
+                            <ul><li><code>rpm -ivh pkg-workshop-1-0.src.rpm</code></li><li>i for install, v for verbose, h for process hash</li></ul>
+                        </li>
+                        <li>Source packages just install source into defined source directory
+                            <ul><li>Red Hat default: <code>~/rpmbuild/SOURCES</code></li></ul>
+                        </li>
+                        <li>SRPMs do not go into the RPM database</li>
+                        <li>Remove installed SRPM with spec file name
+                            <ul><li><code>rpmbuild --rmsource --rmspec pkg-workshop.spec</code></li></ul>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <section>
+                <h3>More Source RPM Overview</h3>
+                <p>Making a binary rpm from SRPM:</p>
+                <pre><code>rpmbuild --rebuild pkg-workshop-1-0.src.rpm</code></pre>
+                <p>Making a binary rpm from spec file:</p>
+                <pre><code>rpmbuild -ba pkg-workshop.spec</code></pre>
+                <p><small>-b for build, -a for producing all (sub)packages, src.rpm and binary</small></p>
+            </section>
+
+            <section>
+                <h2>Objectives - Spec file</h2>
+                <ul>
+                    <li>What is a SPEC file</li>
+                    <li>Generators</li>
+                    <li>Basic syntax:
+                        <ul><li>RPM Macros</li><li>Comments</li></ul>
+                    </li>
+                    <li>Best practices</li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Cooking with Spec Files</h3>
+                <div style="float: right; width: 45%;">
+                    <img src="https://via.placeholder.com/450x200.png?text=Fish+Sketch" alt="Fish Sketch">
+                    <pre style="font-size: 0.5em;"><code>BAKED ALASKA POLLOCK with Zucchini
+2 (3 to 5 oz. each) Alaska pollock fillets...
+...
+                    </code></pre>
+                </div>
+                <div style="float: left; width: 50%;">
+                    <ul>
+                        <li>It's a text file</li>
+                        <li>Think of a spec file as a recipe</li>
+                        <li>Defines the contents of the RPMS</li>
+                        <li>Describes the process to build, install the sources</li>
+                        <li>Required to make packages</li>
+                        <li>Contains shell scripts</li>
+                        <li>Sections/stages:
+                            <ul>
+                                <li>Preamble</li>
+                                <li>Setup</li>
+                                <li>Build</li>
+                                <li>Install</li>
+                                <li>Clean</li>
+                                <li>Files</li>
+                                <li>Changelog</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <section>
+                <h3>Common mistakes new packagers make</h3>
+                 <div style="float: right; width: 45%;">
+                    <img src="https://via.placeholder.com/400x400.png?text=Baby+at+Computer" alt="Baby at computer">
+                </div>
+                <div style="float: left; width: 50%;">
+                    <ul>
+                        <li>Spec file generators
+                            <ul><li>Remember, functional is not the same as good.</li></ul>
+                        </li>
+                        <li>Packaging pre-built binaries, not building from source.
+                             <ul>
+                                <li>(Technically) possible, but you shouldn't start here if you can help it</li>
+                                <li>Not permitted in Fedora</li>
+                             </ul>
+                        </li>
+                        <li>Disabling automatic checks
+                            <ul>
+                                <li>This is a recipe for disaster.</li>
+                                <li>for example "installed but unpacked" check (you'll see later..)</li>
+                            </ul>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <section>
+                <h3>RPM Macros</h3>
+                <div style="float: right; width: 45%;">
+                     <img src="https://via.placeholder.com/450x350.png?text=Literacy+Cat+Meme" alt="Literacy Cat Meme">
+                </div>
+                <div style="float: left; width: 50%; font-size: 0.8em;">
+                    <ul>
+                        <li>Similar to shell variables</li>
+                        <li>They can act as integers or strings, but its easier to always treat them as strings</li>
+                        <li>Recursively expanded, <code>%_bindir</code> => <code>%_exec_prefix/bin</code> => <code>/usr/bin</code></li>
+                        <li>Macro formats: <code>%{foo}</code> and <code>%foo</code></li>
+                        <li>some macros have environment variable variant, e.g. <code>$RPM_BUILD_ROOT</code> vs. <code>%buildroot</code></li>
+                        <li>Many common macros come predefined</li>
+                        <li><code>rpm --showrc</code> will show you all the defined macros</li>
+                        <li><code>rpm --eval %macroname</code> will show you what a specific macro evaluates to</li>
+                        <li>Most system path macros begin with an _ (e.g. <code>%{_bindir}</code>)</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section>
+                <h3>RPM Comments</h3>
+                <ul>
+                    <li>To add a comment to your RPM spec file, simply start a new line with a # symbol.</li>
+                    <li>Do this as we go today!</li>
+                    <li>Don't: <code>Version: 0.0.0.1 # beta, but cool!</code></li>
+                    <li>Good example:
+                        <pre><code># I have to delete this file, or else it will not build properly
+rm -f foo/bar/broken.c</code></pre>
+                    </li>
+                    <li>RPM ignores comment lines entirely (mostly...)</li>
+                    <li>Use double-%% to comment out macros:
+                        <br>Before: <code># %configure</code>
+                        <br>After: <code># %%configure</code>
+                    </li>
+                    <li>Note that macros are turing complete! <code># %(rm -rf stg)</code></li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Custom rpm macros ~/.rpmmacros</h3>
+                <ul>
+                    <li>Syntax: <code>%macroname value</code></li>
+                    <li>Overrides for system-defined macros /usr/lib/rpm/</li>
+                    <li>Can be overwritten directly in spec file
+                        <ul><li>Syntax: <code>%global macroname value</code></li></ul>
+                    </li>
+                    <li>example with <code>%_smp_mflags</code></li>
+                    <li>You can make your own macros here, be careful! (why?) so, don't rely on them in spec file</li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Fedora Packaging Guidelines</h3>
+                <ul>
+                    <li>Intended to document a set of "rules" and "best practices"</li>
+                    <li>Living document, constantly being amended and improved</li>
+                    <li>Exceptions are possible
+                        <ul>
+                            <li>Common exception cases are usually documented</li>
+                            <li>If you can justify doing something differently, it is usually permissible...</li>
+                        </ul>
+                    </li>
+                    <li>Use common sense, but when in doubt, defer to the guidelines</li>
+                    <li><a href="https://docs.fedoraproject.org/en-US/packaging-guidelines/">https://docs.fedoraproject.org/en-US/packaging-guidelines/</a></li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Objectives - real-life spec - preamble</h3>
+                <ul>
+                    <li>What is a preamble?</li>
+                    <li>What tags can be defined in a preamble?</li>
+                    <li>Write simple preamble section.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Understanding the Spec File: Preamble</h3>
+                 <div style="float: right; width: 45%;">
+                    <img src="https://via.placeholder.com/350x400.png?text=US+Constitution" alt="US Constitution">
+                </div>
+                <div style="float: left; width: 50%; font-size: 0.9em;">
+                    <ul>
+                        <li>Initial section</li>
+                        <li>mostly metadata (typically no scripts)</li>
+                        <li>defines output of `rpm -qi tar`</li>
+                        <li>Defines package characteristics
+                            <ul><li>Name/Version/License</li></ul>
+                        </li>
+                        <li>Release tracks build changes</li>
+                        <li>Sources/Patches</li>
+                        <li>Requirements, for
+                            <ul><li>Build & Install</li></ul>
+                        </li>
+                        <li>Summary/Description</li>
+                        <li>Custom macro definitions</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section>
+                <h3>Workshop: Creating a new spec file</h3>
+                <ul>
+                    <li>A spec file is a text file, grab a text editor</li>
+                    <li>RPM expects spec files to be in <code>~/rpmbuild/SPECS/</code>
+                        <ul><li>Technically, it doesn't care, but for sanity, lets just keep them there.</li></ul>
+                    </li>
+                    <li>Go ahead and open a new text file called <code>~/rpmbuild/SPECS/enum.spec</code></li>
+                    <li>Some editors will generate a spec template when you open a new spec file</li>
+                    <li><code>rpmdev-setuptree && rpmdev-newspec ~/rpmbuild/SPECS/enum.spec</code></li>
+                </ul>
+            </section>
+
+            <section>
+                <h3>Workshop: Preamble Items</h3>
+                <p>Here is a blank preamble section, this is where we will start our package!</p>
+                <pre><code>Name:
+Version:
+Release:
+Summary:
+License:
+Group:
+URL:
+Source0:
+
+%description</code></pre>
+            </section>
+
+            <section>
+                <h3>Workshop: Name</h3>
+                <p>First, lets fill in the name of our package, which is "enum".</p>
+                <pre><code>Name:           enum
+Version:
+Release:
+Summary:
+License:
+URL:
+Source0:
+
+%description</code></pre>
+                <p><small>Note: Either use spaces or tabs to separate your fields. Doesn't matter which one as long as you are consistent.</small></p>
+                <p><small><a href="https://docs.fedoraproject.org/en-US/packaging-guidelines/Naming/">https://docs.fedoraproject.org/en-US/packaging-guidelines/Naming/</a></small></p>
+            </section>
+
+            <section>
+                <h3>Workshop: Version</h3>
+                <pre><code>Name:           enum
+Version:        1.1
+Release:
+Summary:
+License:
+URL:
+Source0:
+
+%description</code></pre>
+                <p><small>Hopefully, it should be obvious where I got the version from. :)</small></p>
+                <p><small>Use /bin/rpmdev-vercmp if you are in doubt (e.g. beta versions)!</small></p>
+                <p><small>If your package is a pre or a post release, there are special rules, see:<br><a href="https://docs.fedoraproject.org/en-US/packaging-guidelines/Versioning/">https://docs.fedoraproject.org/en-US/packaging-guidelines/Versioning/</a></small></p>
+            </section>
+
+            <section>
+                <h3>Workshop: Release</h3>
+                <p>The Release field is where you track your package builds, starting from 1 (guidelines), and incrementing by 1 each time you make a change.</p>
+                <pre><code>Name:           enum
+Version:        1.1
+Release:        1%{?dist}
+Summary:
+License:
+URL:
+Source0:
+
+%description</code></pre>
+            </section>
+
+            <section>
+                <h3>Wait, what is that %{?dist} thing?</h3>
+                <ul>
+                    <li>It is a macro!</li>
+                    <li>It is there to add an identifier (or dist) tag to the end of the release field. For humans!</li>
+                    <li>The ? means "if defined, use it, if not defined, evaluate to nothing"</li>
+                    <li>So, if your release field is: <code>Release: 1%{?dist}</code></li>
+                    <li>Then, it evaluates to "1.fc33" on Fedora 33, and "1.el8" on RHEL 8.</li>
+                </ul>
+                <p><small>You can see more information on the Dist Tag here:<br><a href="https://docs.fedoraproject.org/en-US/packaging-guidelines/DistTag/">https://docs.fedoraproject.org/en-US/packaging-guidelines/DistTag/</a></small></p>
+            </section>
+
+            <section>
+                <h3>Workshop: Summary</h3>
+                <p>Summary is a single sentence describing what the package does. It does not end in a period, and is no longer than 80 characters.</p>
+                <pre><code>Name:           enum
+Version:        1.1
+Release:        1%{?dist}
+Summary:        Seq- and jot-like enumerator
+License:
+URL:
+Source0:
+
+%description</code></pre>
+                <p><small>NOTE: We'll fill in a longer description of the package in %description</small></p>
+            </section>
+
+            <section>
+                <h3>Workshop: License</h3>
+                <p>The License tag is where we put the short license identifier... It is easiest to determine the correct license once we have an unpacked source tree, so we'll put "TODO" in this field, and fix it later.</p>
+                <pre><code>Name:           enum
+Version:        1.1
+Release:        1%{?dist}
+Summary:        Seq- and jot-like enumerator
+License:        TODO
+URL:
+Source0:
+
+%description</code></pre>
+            </section>
+
+            <section>
+                <h3>Workshop: URL</h3>
+                <p>The URL tag is a link to the software homepage.</p>
+                <pre><code>Name:           enum
+Version:        1.1
+Release:        1%{?dist}
+Summary:        Seq- and jot-like enumerator
+License:        TODO
+URL:            https://fedorahosted.org/enum
+Source0:
+
+%description</code></pre>
+            </section>
+
+            <section>
+                <h3>Workshop: Source0</h3>
+                <p>The Source0 tag tells the rpm what source file to use. You can have multiple Source# entries... Put the full upstream URL where you downloaded the file.</p>
+                <pre><code>Name:           enum
+Version:        1.1
+Release:        1%{?dist}
+Summary:        Seq- and jot-like enumerator
+License:        TODO
+URL:            https://fedorahosted.org/enum
+Source0:        https://fedorahosted.org/releases/e/n/enum/%{name}-%{version}.tar.bz2
+
+%description</code></pre>
+                <p><small>rpmbuild takes the basename. Full URL is mostly for humans.</small></p>
+            </section>
+
+            <section>
+                <h3>Workshop: %prep</h3>
+                <p>Here's what our spec looks like now (try <code>rpmbuild -bp enum.spec</code>)</p>
+                <pre style="font-size: 0.8em;"><code>Name: enum
+Version: 1.1
+Release: 1%{?dist}
+Summary: Seq- and jot-like enumerator
+License: TODO
+URL: https://fedorahosted.org/enum
+Source0: https://fedorahosted.org/releases/e/n/enum/%{name}-%{version}.tar.bz2
+Patch0: enum-1.1-use-putchar.patch
+
+%description
+Utility enum enumerates values (numbers) between two values, possibly
+further adjusted by a step and/or a count, all given on the command line.
+Before printing, values are passed through a formatter. Very fine control
+over input interpretation and output is possible.
+
+%prep
+%autosetup -p1</code></pre>
+            </section>
+
+            <section>
+                <h3>Workshop - Spec File Status</h3>
+                <pre style="font-size: 0.75em;"><code>Name: enum
+Version: 1.1
+Release: 1%{?dist}
+Summary: Seq- and jot-like enumerator
+License: TODO
+URL: https://fedorahosted.org/enum
+Source0: https://fedorahosted.org/releases/e/n/enum/%{name}-%{version}.tar.bz2
+
+%description
+Utility enum enumerates values (numbers) between two values, possibly...
+
+%prep
+%setup -q
+
+%build
+%configure
+%make_build
+
+%install
+%make_install
+
+%files
+
+%changelog
+* Fri Sep 21 2012 Your Name Here <youremail@here> - 1.1-1
+- New package for Fedora</code></pre>
+            </section>
+
+            <section>
+                <h3>Workshop - Build our package</h3>
+                <p>But, when it fails, it does us a favor, check out the output!</p>
+                <pre><code>RPM build errors:
+    Installed (but unpackaged) file(s) found:
+   /usr/bin/enum
+   /usr/lib/debug/usr/bin/enum-1.1-1.fc33.x86_64.debug
+   /usr/share/man/man1/enum.1.gz</code></pre>
+                <p>RPM has just told us what files are missing from the %files list!</p>
+            </section>
+
+            <section>
+                <h3>Workshop - Adding missing %files</h3>
+                <pre><code>%files
+%license COPYING
+%doc ChangeLog
+%{_mandir}/man1/enum.1*
+%{_bindir}/enum</code></pre>
+                <p>We skipped the debug file, because once we added the corresponding executable then rpmbuild picks the debug file automatically.</p>
+            </section>
+
+            <section>
+                <h3>Do not build a package as root</h3>
+                <ul>
+                    <li>Do NOT EVER build RPMS as root.</li>
+                    <li>Let me repeat, do NOT EVER build RPMS as root.</li>
+                    <li>Ideally run under a separate build-specific user (use mock ideally)</li>
+                </ul>
+                <pre><code>%install
+%make_install
+# remove patent protected files
+rm -rf $RPM_TYPO_BUILDROO/var/
+</code></pre>
+                <h3 class="fragment">!!!! THIS WILL REMOVE /var on your system !!!! Why?</h3>
+            </section>
+
+            <section>
+                <h3>Useful Links</h3>
+                <div style="font-size: 0.8em;">
+                <p>Fedora Packaging Guidelines:
+                <br><a href="https://docs.fedoraproject.org/en-US/packaging-guidelines/">https://docs.fedoraproject.org/en-US/packaging-guidelines/</a>
+                <br><a href="https://fedoraproject.org/wiki/Packaging:ReviewGuidelines">https://fedoraproject.org/wiki/Packaging:ReviewGuidelines</a></p>
+
+                <p>Maximum RPM:
+                <br><a href="http://www.rpm.org/max-rpm-snapshot/">http://www.rpm.org/max-rpm-snapshot/</a></p>
+
+                <p>RPM Packaging Guide:
+                <br><a href="https://rpm-packaging-guide.github.io/">https://rpm-packaging-guide.github.io/</a></p>
+
+                <p>Fedora GIT Tree (contains lots of example specs)
+                <br><a href="https://src.fedoraproject.org/">https://src.fedoraproject.org/</a></p>
+
+                <p>Fedora packaging mailing list
+                <br><a href="https://admin.fedoraproject.org/mailman/listinfo/packaging">https://admin.fedoraproject.org/mailman/listinfo/packaging</a></p>
+                </div>
+            </section>
+
+
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/reveal.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/4.3.1/plugin/highlight/highlight.min.js"></script>
+    <script>
+        Reveal.initialize({
+            hash: true,
+            plugins: [ RevealHighlight ]
+        });
+    </script>
+</body>
+</html>
